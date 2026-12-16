@@ -1,4 +1,4 @@
-// Versão 1.0.2
+// Versão 1.0.3
 // Criado por Carlos Encarnação
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -30,6 +30,7 @@ export default function App() {
   const [products, setProducts] = useState([]);
   const [analyzed, setAnalyzed] = useState(0);
   const [terms, setTerms] = useState([]);
+  const [order, setOrder] = useState('');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState([]);
   const abortRef = useRef(null);
@@ -73,6 +74,7 @@ export default function App() {
       setProducts(result.products || []);
       setAnalyzed(result.analyzed || 0);
       setTerms(result.terms || []);
+      setOrder(result.order || '');
       setWarning(result.warning || '');
       setStatus('done');
     } catch (searchError) {
@@ -200,6 +202,7 @@ export default function App() {
             warning={warning}
             analyzed={analyzed}
             terms={terms}
+            order={order}
             products={products}
             page={page}
             onPage={setPage}

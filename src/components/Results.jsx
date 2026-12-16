@@ -1,4 +1,4 @@
-// Versão 1.0.1
+// Versão 1.0.2
 // Criado por Carlos Encarnação
 
 import { formatNumber } from '../../shared/product.js';
@@ -13,6 +13,7 @@ export function Results({
   warning,
   analyzed,
   terms,
+  order,
   products,
   page,
   onPage,
@@ -51,6 +52,7 @@ export function Results({
           <div>
             <h2>{formatNumber(products.length)} produtos no filtro</h2>
             <p>Analisou {formatNumber(analyzed)} e separou estes. {mode.tip}</p>
+            {order && <p>Varredura em ordem de {order}.</p>}
             {terms?.length > 1 && <p>Nomes buscados: {terms.join(', ')}</p>}
           </div>
           {mode.id === 'clicks' && visible.length > 0 && (

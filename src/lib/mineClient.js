@@ -1,8 +1,9 @@
-// Versão 1.0.4
+// Versão 1.0.5
 // Criado por Carlos Encarnação
 
 import { variantsFor } from '../../shared/keywords.js';
 import { matchesFilters, normalizeProduct, sortProducts } from '../../shared/product.js';
+import { chooseSortType, orderLabel, pageCannotMatch } from '../../shared/scanOrder.js';
 import { fetchPage } from './shopeeClient.js';
 
 const DELAY_MS = 700;
@@ -27,14 +28,16 @@ function sleep(ms, shouldStop) {
   });
 }
 
-async function loadPage(state, args, shouldStop) {
+async function loadPage(state, args, shouldStop, canShrink) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       return await fetchPage({ ...args, limit: state.pageSize });
     } catch (error) {
       if (error.name === 'AbortError' || error.code === 10030) throw error;
       if (!SOFT_ERRORS.has(error.code) && attempt > 0) throw error;
-      if (SOFT_ERRORS.has(error.code) && state.pageSize > 20) {
+      // Só encolhe a página antes da primeira que deu certo. Depois disso, mudar o tamanho
+      // embaralharia a numeração das páginas e a varredura repetiria ou perderia itens.
+      if (SOFT_ERRORS.has(error.code) && canShrink && state.pageSize > 20) {
         state.pageSize = 20;
         continue;
       }
@@ -66,6 +69,7 @@ async function scanTerm(ctx, term, budget) {
         ctx.state,
         { keyword: term, page, sortType: ctx.sortType, signal: ctx.signal },
         ctx.shouldStop,
+        ctx.analyzed === 0,
       );
       failures = 0;
     } catch (error) {
@@ -87,6 +91,7 @@ async function scanTerm(ctx, term, budget) {
     collect(ctx, nodes);
     ctx.report(term);
     if (!result.hasNextPage || nodes.length === 0) return;
+    if (pageCannotMatch(ctx.sortType, nodes, ctx.request)) return;
     if (page < budget) await sleep(DELAY_MS, ctx.shouldStop);
   }
 }
@@ -106,7 +111,7 @@ export async function mineProducts(request, { onProgress, signal }) {
     request,
     signal,
     state: { pageSize: 50 },
-    sortType: request.sort === 'price_asc' ? 4 : 5,
+    sortType: chooseSortType(request),
     shouldStop: () => signal?.aborted,
     found: new Map(),
     analyzed: 0,
@@ -137,6 +142,7 @@ export async function mineProducts(request, { onProgress, signal }) {
     found: ctx.found.size,
     warning: buildWarning(ctx),
     terms: terms.filter(Boolean),
+    order: orderLabel(ctx.sortType),
     products: sortProducts([...ctx.found.values()], request.sort),
   };
 }

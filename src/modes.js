@@ -1,4 +1,4 @@
-// Versão 1.0.1
+// Versão 1.0.2
 // Criado por Carlos Encarnação
 
 export const MODES = {
@@ -9,7 +9,7 @@ export const MODES = {
     description: 'Para escolher produto de vídeo. Um piso baixo de vendas puxa item mais recente; um piso alto puxa o que já gira.',
     tip: 'Abra o produto na Shopee e compare estoque com a quantidade de afiliados. Muito afiliado para pouca venda indica item saturado.',
     showCommission: true,
-    salesHint: 'Piso baixo (1, 5, 10) busca produto recente. Piso alto (1.000+) busca volume.',
+    salesHint: 'Piso baixo (1, 5, 10) busca produto recente. Piso alto (100+) varre os mais vendidos primeiro. Marca grande costuma pagar comissão baixa.',
     presets: [
       {
         id: 'video',
