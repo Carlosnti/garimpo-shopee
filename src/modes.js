@@ -1,4 +1,4 @@
-// Versão 1.0.0
+// Versão 1.0.1
 // Criado por Carlos Encarnação
 
 export const MODES = {
@@ -30,6 +30,8 @@ export const MODES = {
     ],
     defaultFilters: {
       keyword: '',
+      variants: true,
+      extra: '',
       minCommission: 9,
       maxPrice: 130,
       minSales: 1,
@@ -60,6 +62,8 @@ export const MODES = {
     ],
     defaultFilters: {
       keyword: '',
+      variants: true,
+      extra: '',
       minCommission: 0,
       maxPrice: 50,
       minSales: 0,

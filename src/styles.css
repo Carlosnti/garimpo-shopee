@@ -104,6 +104,9 @@ input, select, textarea {
 }
 textarea { resize: vertical; min-height: 180px; }
 .field-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.variants { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: 14px; }
+.check-row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.check-row input { width: 20px; height: 20px; min-height: 0; flex: none; accent-color: var(--accent); }
 .button, .chip {
   min-height: 44px;
   padding: 0 14px;

@@ -1,4 +1,4 @@
-// Versão 1.0.0
+// Versão 1.0.1
 // Criado por Carlos Encarnação
 
 import { formatNumber } from '../../shared/product.js';
@@ -12,6 +12,7 @@ export function Results({
   error,
   warning,
   analyzed,
+  terms,
   products,
   page,
   onPage,
@@ -38,6 +39,7 @@ export function Results({
           <span>
             Analisou {formatNumber(progress?.analyzed || 0)} · encontrou {formatNumber(progress?.found || 0)}
           </span>
+          {progress?.term && <span>Buscando “{progress.term}”</span>}
         </div>
       )}
 
@@ -49,6 +51,7 @@ export function Results({
           <div>
             <h2>{formatNumber(products.length)} produtos no filtro</h2>
             <p>Analisou {formatNumber(analyzed)} e separou estes. {mode.tip}</p>
+            {terms?.length > 1 && <p>Nomes buscados: {terms.join(', ')}</p>}
           </div>
           {mode.id === 'clicks' && visible.length > 0 && (
             <button type="button" className="button ghost small" onClick={() => onTogglePage(visible, !pageSelected)}>

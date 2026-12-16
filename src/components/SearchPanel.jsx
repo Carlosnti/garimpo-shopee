@@ -1,10 +1,15 @@
-// Versão 1.0.0
+// Versão 1.0.1
 // Criado por Carlos Encarnação
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { variantsFor } from '../../shared/keywords.js';
 
 export function SearchPanel({ mode, loading, onSearch, onCancel }) {
   const [filters, setFilters] = useState(mode.defaultFilters);
+  const preview = useMemo(
+    () => variantsFor(filters.keyword, { enabled: filters.variants, extra: filters.extra }).filter(Boolean),
+    [filters.keyword, filters.variants, filters.extra],
+  );
 
   useEffect(() => {
     setFilters(mode.defaultFilters);
@@ -28,6 +33,8 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
     event.preventDefault();
     onSearch({
       keyword: filters.keyword.trim(),
+      variants: Boolean(filters.variants),
+      extra: filters.extra.trim(),
       minCommission: Number(filters.minCommission) || 0,
       maxPrice: Number(filters.maxPrice) || 0,
       minSales: Number(filters.minSales) || 0,
@@ -59,6 +66,35 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
           maxLength={80}
         />
       </label>
+
+      {filters.keyword.trim() && (
+        <div className="variants">
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={Boolean(filters.variants)}
+              onChange={(event) => update('variants', event.target.checked)}
+            />
+            <span>Buscar variações do nome (ex.: Airfyer, Air fryer)</span>
+          </label>
+          {filters.variants && (
+            <>
+              <label>
+                Variações extras, separadas por vírgula
+                <input
+                  value={filters.extra}
+                  onChange={(event) => update('extra', event.target.value)}
+                  placeholder="Ex.: jarra eletrica, aquecedor de agua"
+                  maxLength={120}
+                />
+              </label>
+              {preview.length > 1 && (
+                <p className="hint">Vai buscar: {preview.join(' · ')}</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       <div className="field-grid">
         {mode.showCommission && (

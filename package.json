@@ -1,13 +1,13 @@
 {
   "name": "garimpo-shopee",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node server/index.js",
     "build": "node server/build.js",
     "start": "node server/index.js",
-    "test": "node --test shared/product.test.js shared/shopeeApi.test.js",
+    "test": "node --test shared/product.test.js shared/shopeeApi.test.js shared/keywords.test.js",
     "check": "node --check server/index.js && node --check server/limit.js && node --check server/bundle.js"
   },
   "dependencies": {

@@ -1,17 +1,13 @@
-// Versão 1.0.3
+// Versão 1.0.4
 // Criado por Carlos Encarnação
 
+import { variantsFor } from '../../shared/keywords.js';
 import { matchesFilters, normalizeProduct, sortProducts } from '../../shared/product.js';
-import {
-  productOfferPayload,
-  shopeeErrorFromBody,
-  shortLinkPayload,
-  signPayload,
-} from '../../shared/shopeeApi.js';
-import { readCredentials } from './credentials.js';
+import { fetchPage } from './shopeeClient.js';
 
 const DELAY_MS = 700;
 const SOFT_ERRORS = new Set([10000, 11001]);
+const MAX_FAILURES_IN_ROW = 3;
 
 function abortError() {
   const error = new Error('Busca cancelada.');
@@ -29,63 +25,6 @@ function sleep(ms, shouldStop) {
       }
     }, 50);
   });
-}
-
-async function forward(payload, authorization, signal) {
-  const response = await fetch('/api/shopee', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ payload, authorization }),
-    signal,
-  });
-  const json = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(json?.error || 'Não foi possível falar com a Shopee.');
-  }
-  const failure = shopeeErrorFromBody(json?.body);
-  if (failure) {
-    const error = new Error(failure.message);
-    error.code = failure.code;
-    throw error;
-  }
-  if (!json?.body?.data) throw new Error('A Shopee não devolveu dados.');
-  return json.body.data;
-}
-
-async function signedCall(payload, signal) {
-  const credentials = readCredentials();
-  if (!credentials.appId || !credentials.secret) {
-    throw new Error('Salve o App ID e o Secret da Open API nas configurações.');
-  }
-  const authorization = await signPayload(credentials.appId, credentials.secret, payload);
-  return forward(payload, authorization, signal);
-}
-
-async function fetchPage({ keyword, page, limit, sortType, signal }) {
-  const payload = productOfferPayload({ keyword, page, limit, sortType });
-  const data = await signedCall(payload, signal);
-  const connection = data.productOfferV2;
-  if (!connection) throw new Error('A Shopee não devolveu a lista de produtos.');
-  return {
-    nodes: connection.nodes || [],
-    hasNextPage: Boolean(connection.pageInfo?.hasNextPage),
-  };
-}
-
-export async function createShortLink(originUrl) {
-  let url;
-  try {
-    url = new URL(String(originUrl || ''));
-  } catch {
-    throw new Error('Link de produto inválido.');
-  }
-  if (url.protocol !== 'https:' || !/(^|\.)shopee\.com\.br$/i.test(url.hostname)) {
-    throw new Error('O link precisa ser HTTPS da Shopee.');
-  }
-  const data = await signedCall(shortLinkPayload(url.toString()));
-  const shortLink = data?.generateShortLink?.shortLink;
-  if (!shortLink) throw new Error('A Shopee não devolveu o link de afiliado.');
-  return shortLink;
 }
 
 async function loadPage(state, args, shouldStop) {
@@ -106,60 +45,98 @@ async function loadPage(state, args, shouldStop) {
   throw new Error('A Shopee não respondeu a esta página.');
 }
 
-export async function mineProducts(request, { onProgress, signal }) {
-  const state = { pageSize: 50 };
-  const sortType = request.sort === 'price_asc' ? 4 : 5;
-  const shouldStop = () => signal?.aborted;
-  const found = new Map();
-  const skipped = [];
-  let analyzed = 0;
-  let warning = '';
-  let streak = 0;
-  let lastError = null;
+function collect(ctx, nodes) {
+  ctx.analyzed += nodes.length;
+  for (const node of nodes) {
+    const product = normalizeProduct(node);
+    if (!product.itemId || ctx.found.has(product.itemId)) continue;
+    if (matchesFilters(product, ctx.request)) ctx.found.set(product.itemId, product);
+  }
+}
 
-  for (let page = 1; page <= request.maxPages; page += 1) {
-    if (shouldStop()) throw abortError();
+async function scanTerm(ctx, term, budget) {
+  let failures = 0;
+  for (let page = 1; page <= budget; page += 1) {
+    if (ctx.shouldStop()) throw abortError();
+    ctx.pagesUsed += 1;
 
-    let pageResult;
+    let result;
     try {
-      pageResult = await loadPage(state, { keyword: request.keyword, page, sortType, signal }, shouldStop);
-      streak = 0;
+      result = await loadPage(
+        ctx.state,
+        { keyword: term, page, sortType: ctx.sortType, signal: ctx.signal },
+        ctx.shouldStop,
+      );
+      failures = 0;
     } catch (error) {
       if (error.name === 'AbortError') throw error;
-      if (error.code === 10030 && analyzed === 0) throw error;
-      lastError = error;
-      skipped.push(page);
-      streak += 1;
-      if (streak >= 3) break;
-      onProgress?.({ page, maxPages: request.maxPages, analyzed, found: found.size });
-      await sleep(1500, shouldStop);
+      if (error.code === 10030 && ctx.analyzed === 0) throw error;
+      ctx.lastError = error;
+      ctx.skipped += 1;
+      failures += 1;
+      ctx.report(term);
+      if (failures >= MAX_FAILURES_IN_ROW) {
+        ctx.gaveUp = true;
+        return;
+      }
+      await sleep(1500, ctx.shouldStop);
       continue;
     }
 
-    const nodes = pageResult.nodes || [];
-    analyzed += nodes.length;
-    for (const node of nodes) {
-      const product = normalizeProduct(node);
-      if (!product.itemId || found.has(product.itemId)) continue;
-      if (matchesFilters(product, request)) found.set(product.itemId, product);
-    }
+    const nodes = result.nodes || [];
+    collect(ctx, nodes);
+    ctx.report(term);
+    if (!result.hasNextPage || nodes.length === 0) return;
+    if (page < budget) await sleep(DELAY_MS, ctx.shouldStop);
+  }
+}
 
-    onProgress?.({ page, maxPages: request.maxPages, analyzed, found: found.size });
+function buildWarning(ctx) {
+  if (ctx.skipped === 0) return '';
+  const stopped = ctx.gaveUp ? ' Uma das buscas parou depois de 3 falhas seguidas.' : '';
+  return `A Shopee falhou em ${ctx.skipped} página(s) e elas foram puladas.${stopped}`;
+}
 
-    if (!pageResult.hasNextPage || nodes.length === 0) break;
-    if (page < request.maxPages) await sleep(DELAY_MS, shouldStop);
+export async function mineProducts(request, { onProgress, signal }) {
+  const terms = variantsFor(request.keyword, {
+    enabled: request.variants !== false,
+    extra: request.extra,
+  });
+  const ctx = {
+    request,
+    signal,
+    state: { pageSize: 50 },
+    sortType: request.sort === 'price_asc' ? 4 : 5,
+    shouldStop: () => signal?.aborted,
+    found: new Map(),
+    analyzed: 0,
+    pagesUsed: 0,
+    skipped: 0,
+    gaveUp: false,
+    lastError: null,
+    report: (term) => onProgress?.({
+      page: ctx.pagesUsed,
+      maxPages: request.maxPages,
+      analyzed: ctx.analyzed,
+      found: ctx.found.size,
+      term,
+    }),
+  };
+
+  for (let index = 0; index < terms.length; index += 1) {
+    const pagesLeft = request.maxPages - ctx.pagesUsed;
+    if (pagesLeft <= 0) break;
+    const budget = Math.max(1, Math.floor(pagesLeft / (terms.length - index)));
+    await scanTerm(ctx, terms[index], budget);
   }
 
-  if (analyzed === 0 && lastError) throw lastError;
-  if (skipped.length > 0) {
-    const stopped = streak >= 3 ? ' A busca parou depois de 3 falhas seguidas.' : '';
-    warning = `A Shopee falhou em ${skipped.length} página(s) (${skipped.join(', ')}) e elas foram puladas.${stopped}`;
-  }
+  if (ctx.analyzed === 0 && ctx.lastError) throw ctx.lastError;
 
   return {
-    analyzed,
-    found: found.size,
-    warning,
-    products: sortProducts([...found.values()], request.sort),
+    analyzed: ctx.analyzed,
+    found: ctx.found.size,
+    warning: buildWarning(ctx),
+    terms: terms.filter(Boolean),
+    products: sortProducts([...ctx.found.values()], request.sort),
   };
 }
