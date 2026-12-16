@@ -1,4 +1,4 @@
-// Versão 1.0.2
+// Versão 1.0.3
 // Criado por Carlos Encarnação
 
 import { matchesFilters, normalizeProduct, sortProducts } from '../../shared/product.js';
@@ -10,7 +10,7 @@ import {
 } from '../../shared/shopeeApi.js';
 import { readCredentials } from './credentials.js';
 
-const DELAY_MS = 400;
+const DELAY_MS = 700;
 const SOFT_ERRORS = new Set([10000, 11001]);
 
 function abortError() {
@@ -111,8 +111,11 @@ export async function mineProducts(request, { onProgress, signal }) {
   const sortType = request.sort === 'price_asc' ? 4 : 5;
   const shouldStop = () => signal?.aborted;
   const found = new Map();
+  const skipped = [];
   let analyzed = 0;
   let warning = '';
+  let streak = 0;
+  let lastError = null;
 
   for (let page = 1; page <= request.maxPages; page += 1) {
     if (shouldStop()) throw abortError();
@@ -120,11 +123,17 @@ export async function mineProducts(request, { onProgress, signal }) {
     let pageResult;
     try {
       pageResult = await loadPage(state, { keyword: request.keyword, page, sortType, signal }, shouldStop);
+      streak = 0;
     } catch (error) {
       if (error.name === 'AbortError') throw error;
-      if (analyzed === 0) throw error;
-      warning = error.message || 'A varredura parou antes da última página.';
-      break;
+      if (error.code === 10030 && analyzed === 0) throw error;
+      lastError = error;
+      skipped.push(page);
+      streak += 1;
+      if (streak >= 3) break;
+      onProgress?.({ page, maxPages: request.maxPages, analyzed, found: found.size });
+      await sleep(1500, shouldStop);
+      continue;
     }
 
     const nodes = pageResult.nodes || [];
@@ -139,6 +148,12 @@ export async function mineProducts(request, { onProgress, signal }) {
 
     if (!pageResult.hasNextPage || nodes.length === 0) break;
     if (page < request.maxPages) await sleep(DELAY_MS, shouldStop);
+  }
+
+  if (analyzed === 0 && lastError) throw lastError;
+  if (skipped.length > 0) {
+    const stopped = streak >= 3 ? ' A busca parou depois de 3 falhas seguidas.' : '';
+    warning = `A Shopee falhou em ${skipped.length} página(s) (${skipped.join(', ')}) e elas foram puladas.${stopped}`;
   }
 
   return {
