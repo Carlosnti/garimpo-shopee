@@ -81,7 +81,10 @@ app.post('/api/shopee', rateLimit(90), async (req, res) => {
       res.status(502).json({ error: `A Shopee respondeu HTTP ${response.status} sem JSON.` });
       return;
     }
-    log('info', 'shopee_proxy', { status: response.status });
+    log('info', 'shopee_proxy', {
+      status: response.status,
+      shopeeCode: body.errors?.[0]?.extensions?.code ?? null,
+    });
     res.json({ status: response.status, body });
   } catch (error) {
     log('error', 'shopee_proxy_erro', { detail: error.name || 'erro' });

@@ -1,4 +1,4 @@
-// Versão 1.0.1
+// Versão 1.0.2
 // Criado por Carlos Encarnação
 
 import { matchesFilters, normalizeProduct, sortProducts } from '../../shared/product.js';
@@ -11,6 +11,13 @@ import {
 import { readCredentials } from './credentials.js';
 
 const DELAY_MS = 400;
+const SOFT_ERRORS = new Set([10000, 11001]);
+
+function abortError() {
+  const error = new Error('Busca cancelada.');
+  error.name = 'AbortError';
+  return error;
+}
 
 function sleep(ms, shouldStop) {
   return new Promise((resolve) => {
@@ -54,8 +61,8 @@ async function signedCall(payload, signal) {
   return forward(payload, authorization, signal);
 }
 
-async function fetchPage({ keyword, page, limit, sortType, listType, signal }) {
-  const payload = productOfferPayload({ keyword, page, limit, sortType, listType });
+async function fetchPage({ keyword, page, limit, sortType, signal }) {
+  const payload = productOfferPayload({ keyword, page, limit, sortType });
   const data = await signedCall(payload, signal);
   const connection = data.productOfferV2;
   if (!connection) throw new Error('A Shopee não devolveu a lista de produtos.');
@@ -81,67 +88,43 @@ export async function createShortLink(originUrl) {
   return shortLink;
 }
 
+async function loadPage(state, args, shouldStop) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await fetchPage({ ...args, limit: state.pageSize });
+    } catch (error) {
+      if (error.name === 'AbortError' || error.code === 10030) throw error;
+      if (!SOFT_ERRORS.has(error.code) && attempt > 0) throw error;
+      if (SOFT_ERRORS.has(error.code) && state.pageSize > 20) {
+        state.pageSize = 20;
+        continue;
+      }
+      if (attempt === 2) throw error;
+      await sleep(900, shouldStop);
+    }
+  }
+  throw new Error('A Shopee não respondeu a esta página.');
+}
+
 export async function mineProducts(request, { onProgress, signal }) {
-  let pageSize = 50;
-  let reduced = false;
+  const state = { pageSize: 50 };
+  const sortType = request.sort === 'price_asc' ? 4 : 5;
+  const shouldStop = () => signal?.aborted;
+  const found = new Map();
   let analyzed = 0;
   let warning = '';
-  const found = new Map();
-  const sortType = request.sort === 'price_asc' ? 4 : 5;
-  const listType = request.mode === 'commission' ? 1 : 0;
-  const shouldStop = () => signal?.aborted;
 
   for (let page = 1; page <= request.maxPages; page += 1) {
-    if (shouldStop()) {
-      const abort = new Error('Busca cancelada.');
-      abort.name = 'AbortError';
-      throw abort;
-    }
+    if (shouldStop()) throw abortError();
 
     let pageResult;
     try {
-      pageResult = await fetchPage({
-        keyword: request.keyword,
-        page,
-        limit: pageSize,
-        sortType,
-        listType,
-        signal,
-      });
+      pageResult = await loadPage(state, { keyword: request.keyword, page, sortType, signal }, shouldStop);
     } catch (error) {
       if (error.name === 'AbortError') throw error;
-      if (error.code === 10030) throw error;
-      if (error.code === 11001 && !reduced) {
-        reduced = true;
-        pageSize = 20;
-        page -= 1;
-        continue;
-      }
-      if (error.code !== 11001) {
-        try {
-          await sleep(700, shouldStop);
-          pageResult = await fetchPage({
-            keyword: request.keyword,
-            page,
-            limit: pageSize,
-            sortType,
-            listType,
-            signal,
-          });
-        } catch (retryError) {
-          if (retryError.name === 'AbortError') throw retryError;
-          if (analyzed > 0) {
-            warning = retryError.message || 'A varredura parou antes da última página.';
-            break;
-          }
-          throw retryError;
-        }
-      } else if (analyzed > 0) {
-        warning = error.message || 'A varredura parou antes da última página.';
-        break;
-      } else {
-        throw error;
-      }
+      if (analyzed === 0) throw error;
+      warning = error.message || 'A varredura parou antes da última página.';
+      break;
     }
 
     const nodes = pageResult.nodes || [];
@@ -152,12 +135,7 @@ export async function mineProducts(request, { onProgress, signal }) {
       if (matchesFilters(product, request)) found.set(product.itemId, product);
     }
 
-    onProgress?.({
-      page,
-      maxPages: request.maxPages,
-      analyzed,
-      found: found.size,
-    });
+    onProgress?.({ page, maxPages: request.maxPages, analyzed, found: found.size });
 
     if (!pageResult.hasNextPage || nodes.length === 0) break;
     if (page < request.maxPages) await sleep(DELAY_MS, shouldStop);

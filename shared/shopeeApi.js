@@ -1,4 +1,4 @@
-// Versão 1.0.1
+// Versão 1.0.2
 // Criado por Carlos Encarnação
 
 const PRODUCT_FIELDS = `
@@ -55,14 +55,12 @@ function productQuery(hasKeyword) {
     '$page: Int',
     '$limit: Int',
     '$sortType: Int',
-    '$listType: Int',
   ].filter(Boolean).join(', ');
   const args = [
     hasKeyword ? 'keyword: $keyword' : '',
     'page: $page',
     'limit: $limit',
     'sortType: $sortType',
-    'listType: $listType',
   ].filter(Boolean).join(', ');
 
   return `query Busca(${variableDefs}) {
@@ -73,9 +71,9 @@ function productQuery(hasKeyword) {
   }`;
 }
 
-export function productOfferPayload({ keyword, page, limit, sortType, listType }) {
+export function productOfferPayload({ keyword, page, limit, sortType }) {
   const hasKeyword = Boolean(keyword);
-  const variables = { page, limit, sortType, listType };
+  const variables = { page, limit, sortType };
   if (hasKeyword) variables.keyword = keyword;
   return JSON.stringify({ query: productQuery(hasKeyword), variables });
 }
