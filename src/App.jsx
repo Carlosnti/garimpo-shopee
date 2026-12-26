@@ -1,4 +1,4 @@
-// Versão 1.0.4
+// Versão 1.0.5
 // Criado por Carlos Encarnação
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -56,6 +56,7 @@ export default function App() {
 
   const changeMode = (nextMode) => {
     abortRef.current?.abort();
+    abortRef.current = null; // trocar de modo descarta a busca em andamento, sem mostrar resultado
     setModeId(nextMode);
     setView('search');
     setStatus('idle');
@@ -91,7 +92,10 @@ export default function App() {
       setAnalyzed(result.analyzed || 0);
       setTerms(result.terms || []);
       setOrder(result.order || '');
-      setWarning(result.warning || '');
+      setWarning([
+        result.cancelled ? 'Busca parada. Estes são os produtos encontrados até aqui.' : '',
+        result.warning,
+      ].filter(Boolean).join(' '));
       setStatus('done');
     } catch (searchError) {
       if (abortRef.current !== controller) return;
@@ -104,6 +108,8 @@ export default function App() {
       setStatus('error');
     }
   };
+
+  const stopSearch = () => abortRef.current?.abort();
 
   const toggleSelected = (product) => {
     setSelected((current) => {
@@ -210,7 +216,7 @@ export default function App() {
                 mode={mode}
                 loading={status === 'loading'}
                 onSearch={search}
-                onCancel={() => abortRef.current?.abort()}
+                onCancel={stopSearch}
               />
             </div>
           </div>

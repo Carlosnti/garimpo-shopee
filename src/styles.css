@@ -1,4 +1,4 @@
-/* Versão 1.1.0 */
+/* Versão 1.1.1 */
 /* Criado por Carlos Encarnação */
 
 :root {
@@ -104,7 +104,8 @@ input, select, textarea {
   min-height: 50px;
 }
 textarea { resize: vertical; min-height: 180px; }
-.field-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+/* align-items: end impede o campo de esticar quando o rótulo vizinho quebra em duas linhas. */
+.field-grid { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: end; }
 .variants { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: 14px; }
 .check-row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .check-row input { width: 26px; height: 26px; min-height: 0; flex: none; accent-color: var(--accent); }

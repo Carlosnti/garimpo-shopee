@@ -1,4 +1,4 @@
-// Versão 1.0.6
+// Versão 1.0.7
 // Criado por Carlos Encarnação
 
 import { termsFor } from '../../shared/categories.js';
@@ -125,16 +125,24 @@ export async function mineProducts(request, { onProgress, signal }) {
     }),
   };
 
-  for (let index = 0; index < terms.length; index += 1) {
-    const pagesLeft = request.maxPages - ctx.pagesUsed;
-    if (pagesLeft <= 0) break;
-    const budget = Math.max(1, Math.floor(pagesLeft / (terms.length - index)));
-    await scanTerm(ctx, terms[index], budget);
+  // Parar a busca não joga fora o que já passou no filtro: devolve o parcial com cancelled = true.
+  let cancelled = false;
+  try {
+    for (let index = 0; index < terms.length; index += 1) {
+      const pagesLeft = request.maxPages - ctx.pagesUsed;
+      if (pagesLeft <= 0) break;
+      const budget = Math.max(1, Math.floor(pagesLeft / (terms.length - index)));
+      await scanTerm(ctx, terms[index], budget);
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') throw error;
+    cancelled = true;
   }
 
-  if (ctx.analyzed === 0 && ctx.lastError) throw ctx.lastError;
+  if (!cancelled && ctx.analyzed === 0 && ctx.lastError) throw ctx.lastError;
 
   return {
+    cancelled,
     analyzed: ctx.analyzed,
     found: ctx.found.size,
     warning: buildWarning(ctx),
