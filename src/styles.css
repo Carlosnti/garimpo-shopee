@@ -1,4 +1,4 @@
-/* Versão 1.0.0 */
+/* Versão 1.1.0 */
 /* Criado por Carlos Encarnação */
 
 :root {
@@ -33,6 +33,7 @@
 }
 
 * { box-sizing: border-box; }
+html { font-size: 106.25%; -webkit-text-size-adjust: 100%; }
 html, body, #root { min-height: 100%; }
 body {
   margin: 0;
@@ -86,7 +87,7 @@ h1 { font-size: 2rem; letter-spacing: -0.04em; }
   border-radius: 999px;
   background: transparent;
 }
-.segmented button { min-height: 42px; color: var(--muted); }
+.segmented button { min-height: 48px; color: var(--muted); font-weight: 600; }
 .segmented button.is-active, .button.is-active { background: var(--ink); color: var(--bg); }
 .panel, .empty, .sheet { padding: 18px; }
 .panel-copy, .stack, .about { display: grid; gap: 8px; }
@@ -100,23 +101,24 @@ input, select, textarea {
   background: var(--bg);
   border-radius: 12px;
   padding: 12px 14px;
-  min-height: 46px;
+  min-height: 50px;
 }
 textarea { resize: vertical; min-height: 180px; }
 .field-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .variants { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: 14px; }
 .check-row { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-.check-row input { width: 20px; height: 20px; min-height: 0; flex: none; accent-color: var(--accent); }
+.check-row input { width: 26px; height: 26px; min-height: 0; flex: none; accent-color: var(--accent); }
 .button, .chip {
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 14px;
   border: 1px solid var(--line);
   background: var(--surface);
 }
 .button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .button.ghost { background: transparent; }
+.button.ghost.is-active { background: var(--ink); color: var(--bg); }
 .button.danger { background: transparent; color: var(--danger); border-color: currentColor; }
-.button.small, .chip { min-height: 36px; font-size: 0.92rem; }
+.button.small, .chip { min-height: 44px; font-size: 0.95rem; }
 .button:disabled { opacity: 0.55; cursor: not-allowed; }
 .text-button { color: var(--accent); padding: 0; min-height: auto; text-decoration: underline; }
 
@@ -146,8 +148,9 @@ textarea { resize: vertical; min-height: 180px; }
 .icon-button {
   top: 10px;
   right: 10px;
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
+  font-size: 1.2rem;
   border: 1px solid var(--line);
 }
 .icon-button.is-on { background: var(--accent); color: var(--accent-ink); }
@@ -218,9 +221,41 @@ textarea { resize: vertical; min-height: 180px; }
   z-index: 30;
 }
 
+.card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.card-actions .button { width: 100%; padding: 0 8px; font-size: 0.95rem; }
+.rating { font-weight: 700; color: var(--warn); }
+.estimate-note { font-size: 0.82rem; line-height: 1.35; color: var(--muted); }
+.affiliate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+}
+.affiliate-row.is-saturated {
+  border: 1px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+}
+.affiliate-input { display: flex; align-items: center; gap: 8px; font-size: 0.95rem; }
+.affiliate-input input { width: 96px; min-height: 44px; padding: 8px 10px; text-align: center; }
+.affiliate-sold { font-weight: 600; }
+.affiliate-flag { flex-basis: 100%; color: var(--danger); font-size: 0.9rem; }
+.saturated-toggle { padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.saturated-toggle small { display: block; font-weight: 400; margin-top: 2px; }
+.wake-banner { width: min(1180px, calc(100% - 32px)); margin: 0 auto 12px; }
+.filters-toggle { display: none; width: 100%; }
 @media (max-width: 799px) {
-  .topbar { flex-direction: column; align-items: flex-start; }
-  .top-actions { width: 100%; }
+  html { font-size: 112.5%; }
+  .topbar { flex-direction: column; align-items: flex-start; padding-top: 18px; }
+  .top-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .top-actions .button:last-child { grid-column: 1 / -1; }
+  .filters-toggle { display: block; }
+  .filters.is-closed { display: none; }
+  .price { font-size: 1.6rem; }
+  .meta { font-size: 1rem; }
+  .toast { font-size: 1.05rem; bottom: 96px; }
 }
 
 @media (min-width: 800px) {

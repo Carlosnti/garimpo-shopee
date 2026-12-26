@@ -1,5 +1,15 @@
-// Versão 1.0.2
+// Versão 1.0.3
 // Criado por Carlos Encarnação
+
+import { DEFAULT_CATEGORY } from '../shared/categories.js';
+
+const EXTRA_FILTERS = {
+  category: DEFAULT_CATEGORY,
+  minRating: '',
+  includeUnrated: false,
+  minCommissionValue: '',
+  maxCommissionValue: '',
+};
 
 export const MODES = {
   commission: {
@@ -27,6 +37,25 @@ export const MODES = {
         minSales: 1000,
         sort: 'value_desc',
       },
+      {
+        id: 'reais10',
+        label: 'Comissão R$ 10 ou mais',
+        minCommission: 0,
+        minCommissionValue: 10,
+        maxPrice: 130,
+        minSales: 1,
+        sort: 'value_desc',
+      },
+      {
+        id: 'reais6',
+        label: 'Comissão R$ 6 a 9,99',
+        minCommission: 0,
+        minCommissionValue: 6,
+        maxCommissionValue: 9.99,
+        maxPrice: 130,
+        minSales: 1,
+        sort: 'value_desc',
+      },
     ],
     defaultFilters: {
       keyword: '',
@@ -36,6 +65,7 @@ export const MODES = {
       maxPrice: 130,
       minSales: 1,
       sort: 'value_desc',
+      ...EXTRA_FILTERS,
     },
     sorts: [
       { id: 'value_desc', label: 'Maior comissão em R$' },
@@ -68,6 +98,7 @@ export const MODES = {
       maxPrice: 50,
       minSales: 0,
       sort: 'price_asc',
+      ...EXTRA_FILTERS,
     },
     sorts: [
       { id: 'price_asc', label: 'Menor preço' },

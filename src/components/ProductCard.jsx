@@ -1,20 +1,35 @@
-// Versão 1.0.0
+// Versão 1.1.0
 // Criado por Carlos Encarnação
 
 import { useState } from 'react';
-import { formatBRL, formatNumber, formatPercent } from '../../shared/product.js';
+import {
+  formatBRL,
+  formatNumber,
+  formatPercent,
+  formatRating,
+} from '../../shared/product.js';
+import { affiliateCountOf } from '../../shared/affiliates.js';
+import { AffiliateField } from './AffiliateField.jsx';
+import { CardActions } from './CardActions.jsx';
+
+function estimateNote(product) {
+  if (product.sellerCommissionPercent > 0) {
+    return `Estimada. Inclui ${formatPercent(product.sellerCommissionPercent)} extra do vendedor, que ele pode retirar. Confirme no painel.`;
+  }
+  return 'Estimada. Confirme no painel da Shopee.';
+}
 
 export function ProductCard({
   product,
   selectable,
   selected,
   favorite,
+  affiliateCounts,
   onToggleSelected,
   onToggleFavorite,
-  onOpen,
-  onCopy,
+  onAffiliateChange,
+  actions,
 }) {
-  const link = product.productLink || product.offerLink;
   const [photoFailed, setPhotoFailed] = useState(false);
 
   return (
@@ -24,6 +39,7 @@ export function ProductCard({
           <img
             src={`/api/image?url=${encodeURIComponent(product.imageUrl)}`}
             alt=""
+            loading="lazy"
             onError={() => setPhotoFailed(true)}
           />
         ) : (
@@ -60,20 +76,17 @@ export function ProductCard({
           </span>
           <span>{formatNumber(product.sales)} vendas</span>
         </p>
+        <p className="rating">
+          {product.rating > 0 ? `★ ${formatRating(product.rating)}` : 'Sem avaliação ainda'}
+        </p>
+        <p className="estimate-note">{estimateNote(product)}</p>
+        <AffiliateField
+          product={product}
+          count={affiliateCountOf(affiliateCounts, product)}
+          onChange={onAffiliateChange}
+        />
         {product.shopName && <p className="shop">{product.shopName}</p>}
-        <div className="card-actions">
-          <button type="button" className="button small" onClick={() => onOpen(link)} disabled={!link}>
-            Ver na Shopee
-          </button>
-          <button
-            type="button"
-            className="button small ghost"
-            onClick={() => onCopy(product.offerLink || product.productLink)}
-            disabled={!product.offerLink && !product.productLink}
-          >
-            Copiar link
-          </button>
-        </div>
+        <CardActions product={product} actions={actions} />
       </div>
     </article>
   );

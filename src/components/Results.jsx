@@ -1,6 +1,7 @@
-// Versão 1.0.2
+// Versão 1.1.0
 // Criado por Carlos Encarnação
 
+import { isSaturated } from '../../shared/affiliates.js';
 import { formatNumber } from '../../shared/product.js';
 import { PAGE_SIZE } from '../modes.js';
 import { ProductCard } from './ProductCard.jsx';
@@ -22,12 +23,17 @@ export function Results({
   onToggleSelected,
   onTogglePage,
   onToggleFavorite,
-  onOpen,
-  onCopy,
+  actions,
+  affiliateCounts,
+  onAffiliateChange,
+  hideSaturated,
+  onHideSaturated,
 }) {
-  const pageCount = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
+  const shown = hideSaturated ? products.filter((item) => !isSaturated(item, affiliateCounts)) : products;
+  const hiddenCount = products.length - shown.length;
+  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
-  const visible = products.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const visible = shown.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const pageSelected = visible.length > 0 && visible.every((item) => selectedIds.has(item.itemId));
 
   return (
@@ -50,10 +56,13 @@ export function Results({
       {status === 'done' && (
         <div className="results-head">
           <div>
-            <h2>{formatNumber(products.length)} produtos no filtro</h2>
+            <h2>{formatNumber(shown.length)} produtos no filtro</h2>
             <p>Analisou {formatNumber(analyzed)} e separou estes. {mode.tip}</p>
             {order && <p>Varredura em ordem de {order}.</p>}
             {terms?.length > 1 && <p>Nomes buscados: {terms.join(', ')}</p>}
+            <p className="hint">
+              Comissão estimada: o vendedor pode retirar o extra dele. Confirme no painel da Shopee antes de divulgar.
+            </p>
           </div>
           {mode.id === 'clicks' && visible.length > 0 && (
             <button type="button" className="button ghost small" onClick={() => onTogglePage(visible, !pageSelected)}>
@@ -63,6 +72,21 @@ export function Results({
         </div>
       )}
 
+      {status === 'done' && products.length > 0 && (
+        <label className="check-row saturated-toggle">
+          <input
+            type="checkbox"
+            checked={hideSaturated}
+            onChange={(event) => onHideSaturated(event.target.checked)}
+          />
+          <span>
+            Esconder quando afiliados &gt; vendidos
+            {hiddenCount > 0 ? ` (${hiddenCount} escondido${hiddenCount > 1 ? 's' : ''})` : ''}
+            <small className="hint"> Só vale para os itens em que você digitou os afiliados.</small>
+          </span>
+        </label>
+      )}
+
       {status === 'idle' && products.length === 0 && (
         <div className="empty">
           <h2>Pronto para garimpar</h2>
@@ -70,11 +94,13 @@ export function Results({
         </div>
       )}
 
-      {status === 'done' && products.length === 0 && (
+      {status === 'done' && shown.length === 0 && (
         <div className="empty">
           <h2>Nenhum produto passou</h2>
           <p>
-            Foram analisados {formatNumber(analyzed)}. Afrouxe a comissão, aumente o preço máximo ou baixe as vendas mínimas.
+            {products.length > 0
+              ? 'Todos os produtos foram escondidos por terem mais afiliados que vendas. Desmarque a opção acima para vê-los.'
+              : `Foram analisados ${formatNumber(analyzed)}. Afrouxe a comissão, a nota mínima ou as vendas mínimas, ou aumente o preço máximo.`}
           </p>
         </div>
       )}
@@ -96,14 +122,15 @@ export function Results({
               favorite={favoriteIds.has(product.itemId)}
               onToggleSelected={onToggleSelected}
               onToggleFavorite={onToggleFavorite}
-              onOpen={onOpen}
-              onCopy={onCopy}
+              affiliateCounts={affiliateCounts}
+              onAffiliateChange={onAffiliateChange}
+              actions={actions}
             />
           ))}
         </div>
       )}
 
-      {products.length > PAGE_SIZE && (
+      {shown.length > PAGE_SIZE && (
         <div className="pager">
           <button type="button" className="button ghost" onClick={() => onPage(safePage - 1)} disabled={safePage === 1}>
             Anterior

@@ -1,9 +1,16 @@
-// Versão 1.0.0
+// Versão 1.0.1
 // Criado por Carlos Encarnação
 
 import { ProductCard } from './ProductCard.jsx';
 
-export function FavoritesView({ favorites, onToggleFavorite, onOpen, onCopy, onClear }) {
+export function FavoritesView({
+  favorites,
+  onToggleFavorite,
+  affiliateCounts,
+  onAffiliateChange,
+  actions,
+  onClear,
+}) {
   if (favorites.length === 0) {
     return (
       <section className="empty wide">
@@ -20,7 +27,7 @@ export function FavoritesView({ favorites, onToggleFavorite, onOpen, onCopy, onC
       <div className="results-head">
         <div>
           <h2>{favorites.length} favoritos neste navegador</h2>
-          <p>A lista fica salva só neste computador.</p>
+          <p>A lista fica salva só neste aparelho.</p>
         </div>
         <button type="button" className="button ghost small" onClick={onClear}>Limpar favoritos</button>
       </div>
@@ -31,8 +38,9 @@ export function FavoritesView({ favorites, onToggleFavorite, onOpen, onCopy, onC
             product={product}
             favorite
             onToggleFavorite={onToggleFavorite}
-            onOpen={onOpen}
-            onCopy={onCopy}
+            affiliateCounts={affiliateCounts}
+            onAffiliateChange={onAffiliateChange}
+            actions={actions}
           />
         ))}
       </div>

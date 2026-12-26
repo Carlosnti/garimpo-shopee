@@ -1,18 +1,38 @@
-// Versão 1.0.1
+// Versão 1.1.0
 // Criado por Carlos Encarnação
 
 import { useEffect, useMemo, useState } from 'react';
 import { variantsFor } from '../../shared/keywords.js';
+import { parseDecimal } from '../../shared/product.js';
+import { forgetFilters, loadFilters, saveFilters } from '../lib/filterStore.js';
+import { CategoryField, CommissionValueFields, RatingFields } from './ExtraFilters.jsx';
+
+function buildRequest(filters) {
+  return {
+    keyword: filters.keyword.trim(),
+    variants: Boolean(filters.variants),
+    extra: filters.extra.trim(),
+    category: filters.category,
+    minCommission: Number(filters.minCommission) || 0,
+    minCommissionValue: parseDecimal(filters.minCommissionValue),
+    maxCommissionValue: parseDecimal(filters.maxCommissionValue),
+    maxPrice: Number(filters.maxPrice) || 0,
+    minSales: Number(filters.minSales) || 0,
+    minRating: Math.min(5, parseDecimal(filters.minRating)),
+    includeUnrated: Boolean(filters.includeUnrated),
+    sort: filters.sort,
+  };
+}
 
 export function SearchPanel({ mode, loading, onSearch, onCancel }) {
-  const [filters, setFilters] = useState(mode.defaultFilters);
+  const [filters, setFilters] = useState(() => loadFilters(mode.id, mode.defaultFilters));
   const preview = useMemo(
     () => variantsFor(filters.keyword, { enabled: filters.variants, extra: filters.extra }).filter(Boolean),
     [filters.keyword, filters.variants, filters.extra],
   );
 
   useEffect(() => {
-    setFilters(mode.defaultFilters);
+    setFilters(loadFilters(mode.id, mode.defaultFilters));
   }, [mode]);
 
   const update = (field, value) => {
@@ -23,24 +43,26 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
     setFilters((current) => ({
       ...current,
       minCommission: preset.minCommission,
+      minCommissionValue: preset.minCommissionValue ?? '',
+      maxCommissionValue: preset.maxCommissionValue ?? '',
       maxPrice: preset.maxPrice,
       minSales: preset.minSales,
       sort: preset.sort,
     }));
   };
 
+  const restoreDefaults = () => {
+    forgetFilters(mode.id);
+    setFilters(mode.defaultFilters);
+  };
+
   const submit = (event) => {
     event.preventDefault();
-    onSearch({
-      keyword: filters.keyword.trim(),
-      variants: Boolean(filters.variants),
-      extra: filters.extra.trim(),
-      minCommission: Number(filters.minCommission) || 0,
-      maxPrice: Number(filters.maxPrice) || 0,
-      minSales: Number(filters.minSales) || 0,
-      sort: filters.sort,
-    });
+    saveFilters(mode.id, filters);
+    onSearch(buildRequest(filters));
   };
+
+  const hasKeyword = Boolean(filters.keyword.trim());
 
   return (
     <form className="panel" onSubmit={submit}>
@@ -57,6 +79,8 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
         ))}
       </div>
 
+      <CategoryField filters={filters} update={update} hasKeyword={hasKeyword} />
+
       <label>
         Palavra-chave
         <input
@@ -67,7 +91,7 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
         />
       </label>
 
-      {filters.keyword.trim() && (
+      {hasKeyword && (
         <div className="variants">
           <label className="check-row">
             <input
@@ -102,6 +126,7 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
             Comissão mínima (%)
             <input
               type="number"
+              inputMode="decimal"
               min="0"
               max="90"
               step="0.5"
@@ -114,6 +139,7 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
           Preço máximo (R$)
           <input
             type="number"
+            inputMode="decimal"
             min="0"
             step="1"
             value={filters.maxPrice}
@@ -124,6 +150,7 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
           Vendas mínimas
           <input
             type="number"
+            inputMode="numeric"
             min="0"
             step="1"
             value={filters.minSales}
@@ -132,6 +159,9 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
         </label>
       </div>
       <p className="hint">{mode.salesHint}</p>
+
+      {mode.showCommission && <CommissionValueFields filters={filters} update={update} />}
+      <RatingFields filters={filters} update={update} />
 
       <label>
         Ordenar por
@@ -151,7 +181,13 @@ export function SearchPanel({ mode, loading, onSearch, onCancel }) {
             Parar busca
           </button>
         )}
+        {!loading && (
+          <button type="button" className="text-button" onClick={restoreDefaults}>
+            Restaurar padrão
+          </button>
+        )}
       </div>
+      <p className="hint">Os filtros ficam salvos neste aparelho para a próxima busca.</p>
     </form>
   );
 }

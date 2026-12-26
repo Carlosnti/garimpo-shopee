@@ -57,3 +57,24 @@ test('ordena por valor de comissao e por menor preco', () => {
   assert.equal(byValue[0].itemId, '2');
   assert.equal(byPrice[0].itemId, '1');
 });
+
+test('filtra por comissao em reais, sozinha ou junto com a porcentagem', () => {
+  const product = normalizeProduct({ itemId: 3, priceMin: '100.00', commissionRate: '0.08', commission: '8.00' });
+  assert.equal(matchesFilters(product, { minCommissionValue: 6, maxCommissionValue: 9.99 }), true);
+  assert.equal(matchesFilters(product, { minCommissionValue: 10 }), false);
+  assert.equal(matchesFilters(product, { maxCommissionValue: 7 }), false);
+  assert.equal(matchesFilters(product, { minCommission: 9, minCommissionValue: 6 }), false);
+  assert.equal(matchesFilters(product, { minCommission: 5, minCommissionValue: 6 }), true);
+});
+
+test('filtra por nota minima e trata produto sem avaliacao', () => {
+  const rated = normalizeProduct({ itemId: 4, priceMin: '20', ratingStar: '4.9' });
+  const low = normalizeProduct({ itemId: 5, priceMin: '20', ratingStar: '4.6' });
+  const unrated = normalizeProduct({ itemId: 6, priceMin: '20', ratingStar: '0' });
+  assert.equal(rated.rating, 4.9);
+  assert.equal(matchesFilters(rated, { minRating: 4.8 }), true);
+  assert.equal(matchesFilters(low, { minRating: 4.8 }), false);
+  assert.equal(matchesFilters(unrated, { minRating: 4.8 }), false);
+  assert.equal(matchesFilters(unrated, { minRating: 4.8, includeUnrated: true }), true);
+  assert.equal(matchesFilters(unrated, {}), true);
+});

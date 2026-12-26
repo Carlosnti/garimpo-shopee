@@ -1,7 +1,7 @@
-// Versão 1.0.5
+// Versão 1.0.6
 // Criado por Carlos Encarnação
 
-import { variantsFor } from '../../shared/keywords.js';
+import { termsFor } from '../../shared/categories.js';
 import { matchesFilters, normalizeProduct, sortProducts } from '../../shared/product.js';
 import { chooseSortType, orderLabel, pageCannotMatch } from '../../shared/scanOrder.js';
 import { fetchPage } from './shopeeClient.js';
@@ -103,10 +103,7 @@ function buildWarning(ctx) {
 }
 
 export async function mineProducts(request, { onProgress, signal }) {
-  const terms = variantsFor(request.keyword, {
-    enabled: request.variants !== false,
-    extra: request.extra,
-  });
+  const terms = termsFor(request);
   const ctx = {
     request,
     signal,

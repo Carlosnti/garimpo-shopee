@@ -1,4 +1,4 @@
-// Versão 1.0.0
+// Versão 1.0.1
 // Criado por Carlos Encarnação
 
 export function parseDecimal(value) {
@@ -40,6 +40,13 @@ export function formatPercent(value) {
   return `${formatted}%`;
 }
 
+export function formatRating(value) {
+  return new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value || 0);
+}
+
 export function normalizeProduct(node) {
   const priceMin = parseDecimal(node?.priceMin);
   const priceMax = parseDecimal(node?.priceMax);
@@ -75,6 +82,17 @@ export function matchesFilters(product, filters) {
   if (filters.minSales > 0 && product.sales < filters.minSales) return false;
   if (filters.minCommission > 0 && product.commissionPercent + 0.001 < filters.minCommission) {
     return false;
+  }
+  if (filters.minCommissionValue > 0 && product.commissionValue + 0.001 < filters.minCommissionValue) {
+    return false;
+  }
+  if (filters.maxCommissionValue > 0 && product.commissionValue > filters.maxCommissionValue + 0.001) {
+    return false;
+  }
+  if (filters.minRating > 0) {
+    // Produto sem nenhuma avaliação chega com nota 0. Só entra se a pessoa pedir.
+    if (product.rating <= 0) return Boolean(filters.includeUnrated);
+    if (product.rating + 0.001 < filters.minRating) return false;
   }
   return true;
 }

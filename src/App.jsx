@@ -1,4 +1,4 @@
-// Versão 1.0.3
+// Versão 1.0.4
 // Criado por Carlos Encarnação
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,14 +10,27 @@ import { OfferDialog } from './components/OfferDialog.jsx';
 import { Results } from './components/Results.jsx';
 import { SearchPanel } from './components/SearchPanel.jsx';
 import { SettingsDialog } from './components/SettingsDialog.jsx';
-import { useFavorites, useTheme, useToast } from './hooks.js';
-import { copyText } from './lib/share.js';
+import {
+  useAffiliateCounts,
+  useFavorites,
+  useHideSaturated,
+  useServerWake,
+  useTheme,
+  useToast,
+} from './hooks.js';
+import { forgetAllFilters } from './lib/filterStore.js';
+import { useLinkActions } from './lib/useLinkActions.js';
 import { MAX_OFFER_ITEMS, MODES } from './modes.js';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const { favorites, toggleFavorite, clearFavorites } = useFavorites();
   const { toast, setToast } = useToast();
+  const { counts: affiliateCounts, setCount: setAffiliateCount, clearCounts } = useAffiliateCounts();
+  const { hideSaturated, setHideSaturated } = useHideSaturated();
+  const { waking, ensureAwake } = useServerWake();
+  const actions = useLinkActions({ setToast, affiliateCounts });
+  const [filtersOpen, setFiltersOpen] = useState(true);
   const [modeId, setModeId] = useState('commission');
   const [view, setView] = useState('search');
   const [config, setConfig] = useState(() => readCredentials());
@@ -65,7 +78,10 @@ export default function App() {
     setSelected([]);
     setProgress({ page: 1, maxPages: config?.maxPages || 30, analyzed: 0, found: 0 });
     setPage(1);
+    if (window.matchMedia('(max-width: 799px)').matches) setFiltersOpen(false);
     try {
+      await ensureAwake(controller.signal);
+      if (controller.signal.aborted) throw Object.assign(new Error('Busca cancelada.'), { name: 'AbortError' });
       const result = await mineProducts(
         { mode: modeId, ...filters, maxPages: config?.maxPages },
         { signal: controller.signal, onProgress: setProgress },
@@ -115,21 +131,6 @@ export default function App() {
     });
   };
 
-  const openProduct = (url) => {
-    if (!url) return;
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  const copyLink = async (url) => {
-    if (!url) return;
-    try {
-      await copyText(url);
-      setToast(url.includes('shope.ee') || url.includes('offer') ? 'Link de afiliado copiado.' : 'Link copiado.');
-    } catch {
-      setToast('Não foi possível copiar o link.');
-    }
-  };
-
   const saveSettings = (input) => {
     const next = saveCredentials(input);
     setConfig(next);
@@ -138,6 +139,8 @@ export default function App() {
   const eraseLocalData = () => {
     const next = clearCredentials();
     clearFavorites();
+    clearCounts();
+    forgetAllFilters();
     setConfig(next);
     setProducts([]);
     setSelected([]);
@@ -164,6 +167,13 @@ export default function App() {
         </div>
       </header>
 
+      {waking && (
+        <div className="status-banner is-warn wake-banner" role="status">
+          <strong>Acordando o servidor</strong>
+          <span>Aguarde um pouquinho. Na primeira vez do dia pode levar até 1 minuto.</span>
+        </div>
+      )}
+
       {view === 'search' ? (
         <main className="workspace">
           <div className="side">
@@ -187,12 +197,22 @@ export default function App() {
                 <button type="button" className="text-button" onClick={() => setSettingsOpen(true)}>Abrir configurações</button>
               </div>
             )}
-            <SearchPanel
-              mode={mode}
-              loading={status === 'loading'}
-              onSearch={search}
-              onCancel={() => abortRef.current?.abort()}
-            />
+            <button
+              type="button"
+              className="button ghost filters-toggle"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              {filtersOpen ? 'Esconder filtros' : 'Mostrar filtros'}
+            </button>
+            <div className={`filters ${filtersOpen ? 'is-open' : 'is-closed'}`}>
+              <SearchPanel
+                mode={mode}
+                loading={status === 'loading'}
+                onSearch={search}
+                onCancel={() => abortRef.current?.abort()}
+              />
+            </div>
           </div>
           <Results
             mode={mode}
@@ -211,8 +231,11 @@ export default function App() {
             onToggleSelected={toggleSelected}
             onTogglePage={togglePage}
             onToggleFavorite={toggleFavorite}
-            onOpen={openProduct}
-            onCopy={copyLink}
+            actions={actions}
+            affiliateCounts={affiliateCounts}
+            onAffiliateChange={setAffiliateCount}
+            hideSaturated={hideSaturated}
+            onHideSaturated={setHideSaturated}
           />
         </main>
       ) : (
@@ -220,8 +243,9 @@ export default function App() {
           <FavoritesView
             favorites={favorites}
             onToggleFavorite={toggleFavorite}
-            onOpen={openProduct}
-            onCopy={copyLink}
+            actions={actions}
+            affiliateCounts={affiliateCounts}
+            onAffiliateChange={setAffiliateCount}
             onClear={clearFavorites}
           />
         </main>
